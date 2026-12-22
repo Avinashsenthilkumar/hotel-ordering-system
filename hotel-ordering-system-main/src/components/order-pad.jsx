@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { api, autoKot, printKot, rs, shortId, MODE } from "@/lib/client";
 import { Empty, Field, Loaded, Seg, useBusy, useLoad, useUI } from "./ui";
+import { Pic } from "./brand";
 import { emptyPad, isBlank, padFrom } from "./pads";
 
 export default function OrderPad({ user, settings, pads, pad, setPad, showPad, openPad, closePad, go, live }) {
@@ -86,63 +87,67 @@ export default function OrderPad({ user, settings, pads, pad, setPad, showPad, o
 
   const shown = items.filter((m) => (cat === "All" || m.category === cat) && m.name.toLowerCase().includes(find.trim().toLowerCase()));
   const title = pad.mode === "dining" ? `Table ${pad.table}` : `${MODE[pad.mode]} order`;
+  const digits = (v) => v.replace(/\D/g, "");
+  const stepper = (m) => (
+    <div className="qty">
+      <button aria-label={`One less ${m.name}`} onClick={() => setQty(m.id, pad.cart[m.id] - 1)}>−</button>
+      <input inputMode="numeric" aria-label={`Quantity of ${m.name}`} value={pad.cart[m.id]} onFocus={(e) => e.target.select()} onChange={(e) => setQty(m.id, Math.max(parseInt(digits(e.target.value) || "1", 10), 1))} />
+      <button aria-label={`One more ${m.name}`} onClick={() => setQty(m.id, pad.cart[m.id] + 1)}>+</button>
+    </div>
+  );
+  const head = (h) => (
+    <div className="head">
+      <h1>{h} <span className="tag t-orange" style={{ verticalAlign: "middle" }}>{title}</span>{pad.editing && <> <span className="tag t-grey" style={{ verticalAlign: "middle" }}>Draft {pad.editing}</span></>}</h1>
+      {pad.editing ? <button className="b sm" onClick={() => close(pad)}>Stop editing</button> : <>
+        {pad.mode === "dining" && <button className="b sm" onClick={() => set({ table: "" })}>Change table</button>}{modes}</>}
+    </div>
+  );
+  if (show) return (
+    <div className="review">
+      <button className="b quiet sm" style={{ marginBottom: 12, paddingLeft: 0 }} onClick={() => setShow(false)}>&larr; Back to Menu</button>
+      {head("Review Order")}
+      {gone > 0 && menu.data && <p className="note">{gone} item{gone > 1 ? "s are" : " is"} not available now and will be left out.</p>}
+      <span className="lbl">Items</span>
+      <div className="panel lines">{lines.length ? lines.map((m) => <div className="line" key={m.id}><Pic src={m.img} /><b>{m.name}<span className="mute">{rs(m.price)}</span></b>{stepper(m)}<em>{rs(m.price * pad.cart[m.id])}</em></div>) : <p className="empty">No items. Go back to the menu and add some.</p>}</div>
+      <span className="lbl">{bulk ? "Customer and delivery" : "Guest details (optional)"}</span>
+      <div className="panel guest">
+        <div className="two">
+          <Field label="Name"><input maxLength={100} placeholder="Guest name" value={pad.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
+          <Field label="Phone"><input inputMode="numeric" maxLength={10} placeholder="10-digit" value={pad.phone} onChange={(e) => set({ phone: digits(e.target.value) })} /></Field>
+        </div>
+        {bulk && <>
+          <Field label="Deliver on"><input type="datetime-local" value={pad.due_at} onChange={(e) => set({ due_at: e.target.value })} /></Field>
+          {!pad.editing && <div className="two">
+            <Field label="Advance (₹)"><input inputMode="numeric" value={pad.advance} onChange={(e) => set({ advance: digits(e.target.value) })} /></Field>
+            <Field label="Paid by"><select value={pad.advance_method} onChange={(e) => set({ advance_method: e.target.value })}><option>Cash</option><option>UPI</option><option>Card</option></select></Field>
+          </div>}
+        </>}
+        <Field label="Note for kitchen"><input maxLength={255} placeholder="Less spicy, no onion" value={pad.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+      </div>
+      <div className="panel">
+        <div className="sum"><span>Subtotal</span><span>{rs(sub)}</span></div>
+        <div className="sum"><span>GST ({settings.gst_percent}%)</span><span>{rs(gst)}</span></div>
+        <div className="sum tot"><span>Total</span><span>{rs(sub + gst)}</span></div>
+      </div>
+      <label className="check"><input type="checkbox" checked={slip} onChange={(e) => { setSlip(e.target.checked); autoKot.set(e.target.checked); }} />Print kitchen slip on confirm</label>
+      <button className="b pri full big" disabled={busy || !count} style={{ margin: "10px 0" }} onClick={() => save(true)}>Confirm, Send to Kitchen &rarr;</button>
+      <button className="b full big" disabled={busy || !count} onClick={() => save(false)}>{bulk ? "Save, send to kitchen later" : "Save as draft"}</button>
+    </div>
+  );
   return (
     <>
       {strip}
-      <div className="head">
-        <h1>{title}{pad.editing && ` · editing ${shortId(pad.editing)}`}</h1>
-        {pad.editing ? <button className="b" onClick={() => close(pad)}>Stop editing</button> : <>
-          {pad.mode === "dining" && <button className="b" onClick={() => set({ table: "" })}>Change table</button>}{modes}</>}
-      </div>
-      <div className={`pad ${show ? "show" : ""}`}>
-        <div className="picker">
-          <div className="cats">{cats.map((c) => <button key={c} aria-pressed={c === cat} onClick={() => setCat(c)}>{c}</button>)}</div>
-          <input type="search" placeholder="Search item" aria-label="Search item" value={find} onChange={(e) => setFind(e.target.value)} style={{ marginBottom: 12 }} />
-          <Loaded state={menu}>{() => shown.length ? (
-            <div className="prods">{shown.map((m) => (
-              <button key={m.id} className={`prod ${pad.cart[m.id] ? "on" : ""}`} onClick={() => setQty(m.id, (pad.cart[m.id] || 0) + 1)}>
-                {m.name}<span>{rs(m.price)}</span>{pad.cart[m.id] && <i>{pad.cart[m.id]}</i>}
-              </button>))}</div>
-          ) : <Empty title="No item found" />}</Loaded>
-        </div>
-        <aside className="ticket" aria-label="Order">
-          {show && <button className="b sm" onClick={() => setShow(false)} style={{ marginBottom: 8 }}>Add more items</button>}
-          {!count && <p className="mute">Tap an item to add it.</p>}
-          {gone > 0 && menu.data && <p className="note">{gone} item{gone > 1 ? "s are" : " is"} not available now and will be left out.</p>}
-          {lines.map((m) => (
-            <div className="line" key={m.id}>
-              <b>{m.name}<br /><span className="mute">{rs(m.price * pad.cart[m.id])}</span></b>
-              <div className="qty">
-                <button aria-label={`One less ${m.name}`} onClick={() => setQty(m.id, pad.cart[m.id] - 1)}>−</button>
-                <input inputMode="numeric" aria-label={`Quantity of ${m.name}`} value={pad.cart[m.id]} onFocus={(e) => e.target.select()}
-                  onChange={(e) => { const n = parseInt(e.target.value.replace(/\D/g, "") || "1", 10); setQty(m.id, Math.max(n, 1)); }} />
-                <button aria-label={`One more ${m.name}`} onClick={() => setQty(m.id, pad.cart[m.id] + 1)}>+</button>
-              </div>
-            </div>))}
-          <div style={{ marginTop: 12 }}>
-            <Field label="Note for kitchen"><input maxLength={255} placeholder="Less spicy, no onion" value={pad.note} onChange={(e) => set({ note: e.target.value })} /></Field>
-            <div className="two">
-              <Field label={bulk ? "Customer name" : "Name (optional)"}><input maxLength={100} value={pad.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
-              <Field label={bulk ? "Phone" : "Phone (optional)"}><input inputMode="numeric" maxLength={10} value={pad.phone} onChange={(e) => set({ phone: e.target.value.replace(/\D/g, "") })} /></Field>
-            </div>
-            {bulk && <>
-              <Field label="Deliver on"><input type="datetime-local" value={pad.due_at} onChange={(e) => set({ due_at: e.target.value })} /></Field>
-              {!pad.editing && <div className="two">
-                <Field label="Advance (₹)"><input inputMode="numeric" value={pad.advance} onChange={(e) => set({ advance: e.target.value.replace(/\D/g, "") })} /></Field>
-                <Field label="Paid by"><select value={pad.advance_method} onChange={(e) => set({ advance_method: e.target.value })}><option>Cash</option><option>UPI</option><option>Card</option></select></Field>
-              </div>}
-            </>}
-          </div>
-          <div className="sum"><span>Subtotal</span><span>{rs(sub)}</span></div>
-          <div className="sum"><span>GST {settings.gst_percent}%</span><span>{rs(gst)}</span></div>
-          <div className="sum tot"><span>Total</span><span>{rs(sub + gst)}</span></div>
-          <label className="check"><input type="checkbox" checked={slip} onChange={(e) => { setSlip(e.target.checked); autoKot.set(e.target.checked); }} />Print kitchen slip on confirm</label>
-          <button className="b pri full big" disabled={busy || !count} style={{ margin: "8px 0" }} onClick={() => save(true)}>Confirm, send to kitchen</button>
-          <button className="b full" disabled={busy || !count} onClick={() => save(false)}>{bulk ? "Save, send to kitchen later" : "Save as draft"}</button>
-          {count > 0 && !pad.editing && <button className="b quiet full" onClick={async () => (await ask({ title: "Clear this order?", yes: "Clear", danger: true })) && closePad(pad.key)}>Clear</button>}
-        </aside>
-        {!show && count > 0 && <div className="padbar"><button className="b pri big full" onClick={() => { setShow(true); window.scrollTo(0, 0); }}>View order: {count} item{count > 1 ? "s" : ""}, {rs(sub + gst)}</button></div>}
-      </div>
+      {head("Select Items")}
+      <div className="cats">{cats.map((c) => <button key={c} className={`chip ${c === cat ? "chip-active" : "chip-idle"}`} aria-pressed={c === cat} onClick={() => setCat(c)}>{c}</button>)}</div>
+      <input type="search" placeholder="Search menu items..." aria-label="Search item" value={find} onChange={(e) => setFind(e.target.value)} style={{ marginBottom: 16, maxWidth: 340 }} />
+      <Loaded state={menu}>{() => shown.length ? (
+        <div className="prods">{shown.map((m) => (
+          <div key={m.id} className={`prod ${pad.cart[m.id] ? "on" : ""}`}>
+            <div className="pic"><Pic src={m.img} /><span className="price">{rs(m.price)}</span></div>
+            <div className="bd"><b>{m.name}</b><div>{pad.cart[m.id] ? stepper(m) : <button className="addb" aria-label={`Add ${m.name}`} onClick={() => setQty(m.id, 1)}>+ Add</button>}</div></div>
+          </div>))}</div>
+      ) : <Empty title="No item found" />}</Loaded>
+      {count > 0 && <div className="cartbar"><button onClick={() => { setShow(true); window.scrollTo(0, 0); }}><i>{count} item{count > 1 ? "s" : ""}</i>Review &amp; Confirm<span>{rs(sub)} &rarr;</span></button></div>}
     </>
   );
 }
@@ -150,8 +155,8 @@ export default function OrderPad({ user, settings, pads, pad, setPad, showPad, o
 function TablePicker({ onPick }) {
   const t = useLoad(() => api("/tables"), [], 5000);
   return <Loaded state={t}>{(rows) => (
-    <div className="tables">{rows.map((x) => (
-      <button key={x.table_no} className={`tbl ${x.status === "occupied" ? "occ" : ""}`} onClick={() => onPick(x.table_no)}>
-        <b>{x.table_no}</b>{x.status === "occupied" ? <span>Occupied{x.total > 0 && <><br />{rs(x.total)}</>}</span> : "Free"}
-      </button>))}</div>)}</Loaded>;
+    <div className="tables pick">{rows.map((x) => { const occ = x.status === "occupied"; return (
+      <button key={x.table_no} className={`tbl ${occ ? "occ" : ""}`} onClick={() => onPick(x.table_no)}>
+        <span className="row"><b className="no">{x.table_no}</b><span className={`tag sp ${occ ? "t-orange" : "t-green"}`} style={{ fontSize: 11 }}>{occ ? "Occupied" : "Free"}</span></span>{occ ? x.total > 0 && rs(x.total) : "Available"}
+      </button>); })}</div>)}</Loaded>;
 }

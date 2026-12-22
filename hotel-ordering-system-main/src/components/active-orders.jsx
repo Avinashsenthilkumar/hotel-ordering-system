@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api, autoKot, dateTime, MODE, place, printKot, rs, shortId, time } from "@/lib/client";
-import { Empty, Loaded, Seg, Tag, useBusy, useUI } from "./ui";
+import { Empty, Loaded, Seg, Tag, useBusy, useLoad, useUI } from "./ui";
+import { Boxes, Pic } from "./brand";
 import { emptyPad, padFrom } from "./pads";
 
 const waiting = (o) => ["Draft", "Order Received"].includes(o.status);
@@ -9,9 +10,14 @@ const waiting = (o) => ["Draft", "Order Received"].includes(o.status);
 export default function ActiveOrders({ user, live, go, openPad, setOpenBill }) {
   const sales = user.role === "sales";
   const [mode, setMode] = useState("all");
+  const day = useLoad(() => api("/orders?scope=all"), [], 20000);
+  const mine = (live.data || []).filter((o) => !sales || o.mode === "dining");
+  const served = (day.data || []).filter((o) => o.status === "Collected" && (!sales || o.mode === "dining")).length;
   return (
     <>
-      <div className="head"><h1>Active orders</h1>
+      <Boxes items={[["Ready to Serve", mine.filter((o) => o.status === "Ready").length, "orange"], ["To Confirm", mine.filter(waiting).length, "gold"], ["Active Orders", mine.length, "plain"], ["Served Today", served, "green"]]} />
+      <button className="b pri full big" style={{ marginBottom: 22 }} onClick={() => { openPad(); go("order"); }}>+ Place Order for Guest</button>
+      <div className="head"><h1>Active Orders</h1>
         {!sales && <Seg label="Show" value={mode} onChange={setMode} options={[["all", "All"], ...Object.entries(MODE)]} />}
       </div>
       <Loaded state={live}>{(all) => {
@@ -25,7 +31,7 @@ export default function ActiveOrders({ user, live, go, openPad, setOpenBill }) {
         const rank = (g) => (g.some((o) => o.status === "Order Received") ? 0 : g.some((o) => o.status === "Ready") ? 1 : g.some(waiting) && g[0].mode !== "bulk" ? 2 : 3);
         const list = [...groups.values()].sort((a, b) => rank(a) - rank(b));
         return list.length ? <div className="cards">{list.map((g) => <Group key={g[0].id} {...{ g, user, live, go, openPad, setOpenBill }} />)}</div>
-          : <Empty title="No active orders"><button className="b pri" style={{ marginTop: 12 }} onClick={() => go("order")}>New order</button></Empty>;
+          : <Empty title="No active orders">Confirmed orders and drafts appear here</Empty>;
       }}</Loaded>
     </>
   );
@@ -61,13 +67,13 @@ function Group({ g, user, live, go, openPad, setOpenBill }) {
     });
   };
   return (
-    <article className="oc">
-      <header><h2>{place(f)}</h2><span className="mute">{f.customer !== place(f) && f.customer}</span><b className="sp">{total > 0 && rs(total)}</b></header>
+    <article className={`oc ${g.some((o) => o.status === "Ready") ? "r" : g.some(waiting) ? "w" : g.some((o) => o.status === "Preparing") ? "" : "g"}`}>
+      <header><div><small>Type</small><b>{place(f)}</b></div><div><small>Guest</small><b>{f.customer === place(f) ? "Walk-in" : f.customer}</b></div>{total > 0 && <div><small>Total</small><b style={{ color: "#E8541A" }}>{rs(total)}</b></div>}</header>
       {g.map((o) => (
         <div className="ord" key={o.id}>
-          <div className="row"><b>{shortId(o.id)}</b><Tag s={o.status} />{o.bill_id && <Tag s={o.bill_status} />}<span className="mute sp">{time(o.created_at)}</span></div>
+          <div className="row"><span className="oid">{o.id}</span><Tag s={o.status} />{o.bill_id && <Tag s={o.bill_status} />}<span className="mute sp">{time(o.created_at)}</span></div>
           {o.due_at && <p className="note">Deliver on {dateTime(o.due_at)}{o.advance > 0 && `. Advance ${rs(o.advance)}`}</p>}
-          <ul>{o.items.map((i) => <li key={i.id}><b>{i.qty}×</b>{i.name}</li>)}</ul>
+          <ul className="items">{o.items.map((i) => <li key={i.id}><Pic src={i.img} />{i.name}<b>×{i.qty}</b></li>)}</ul>
           {o.note && <p className="note">{o.note}</p>}
           <div className="row">
             {waiting(o) && <>

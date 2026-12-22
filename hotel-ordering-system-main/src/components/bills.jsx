@@ -17,12 +17,12 @@ export default function Bills({ user, openBill, setOpenBill, live }) {
       </div>
       <Loaded state={bills}>{(all) => {
         const rows = all.filter((b) => show === "all" || b.status === show).sort((a, b) => (b.status === "unpaid") - (a.status === "unpaid"));
-        return rows.length ? <div className="panel scroll"><table className="t">
+        return rows.length ? <div className="panel flush"><table className="t">
           <thead><tr><th>Bill</th><th>For</th><th>Status</th><th className="num">Total</th><th className="num">Due</th><th>Time</th></tr></thead>
           <tbody>{rows.map((b) => (
             <tr key={b.id} className="click" onClick={() => setOpenBill(b.id)}>
               <td><button className="link">{b.bill_no}</button></td><td>{place(b)}</td><td><Tag s={b.status} /></td>
-              <td className="num">{rs(b.total)}</td><td className="num">{b.balance > 0 ? <b>{rs(b.balance)}</b> : ""}</td><td>{dateTime(b.created_at)}</td>
+              <td className="num oid">{rs(b.total)}</td><td className="num">{b.balance > 0 ? <b>{rs(b.balance)}</b> : ""}</td><td>{dateTime(b.created_at)}</td>
             </tr>))}</tbody>
         </table></div> : <Empty title="No bills here">Bills appear once you generate them from Active Orders.</Empty>;
       }}</Loaded>
@@ -66,7 +66,7 @@ function BillModal({ id, user, onClose, changed }) {
         {b.payments.map((p) => <div className="sum" key={p.id}><span>{{ advance: "Advance", bill: "Paid", refund: "Refund" }[p.kind]} by {p.method}, {dateTime(p.created_at)}</span><span>{rs(p.amount)}</span></div>)}
         {b.void_reason && <p className="note">Cancelled: {b.void_reason}</p>}
       </div>
-      {b.status === "unpaid" && cashier && <div className="panel" style={{ background: "var(--tint)", marginBottom: 12 }}>
+      {b.status === "unpaid" && cashier && <div className="panel" style={{ background: "#FFF8F0", marginBottom: 12 }}>
         <form className="row" style={{ alignItems: "end", marginBottom: 12 }} onSubmit={(e) => { e.preventDefault(); change(() => api(`/bills/${id}`, "PATCH", { discount: Number(discount || 0) }), "Discount updated"); }}>
           <div style={{ flex: 1 }}><Field label="Discount (₹, before GST)"><input inputMode="numeric" value={discount} onChange={digits(setDiscount)} placeholder="0" /></Field></div>
           <button className="b" style={{ marginBottom: 12 }} disabled={busy || Number(discount || 0) === b.discount}>Apply</button>

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { api, rs } from "@/lib/client";
+import { api, rs, time } from "@/lib/client";
+import { Boxes, Pic } from "./brand";
 import { Empty, Field, Loaded, Modal, useBusy, useForm, useLoad, useUI } from "./ui";
 
 /* ── Menu ── */
@@ -13,12 +14,13 @@ export function MenuAdmin() {
   const del = async (m) => (await ask({ title: `Delete ${m.name}?`, body: "Old bills keep this item. To hide it for a while, mark it not available instead.", yes: "Delete", danger: true })) && (await run(() => api(`/menu/${m.id}`, "DELETE"), "Deleted")) && list.reload();
   return (
     <>
-      <div className="head"><h1>Menu</h1><input type="search" placeholder="Search item" aria-label="Search item" value={find} onChange={(e) => setFind(e.target.value)} /><button className="b pri" onClick={() => setEdit({})}>Add item</button></div>
+      <div className="head"><h1>Menu Management</h1><input type="search" placeholder="Search item" aria-label="Search item" value={find} onChange={(e) => setFind(e.target.value)} /><button className="b pri" onClick={() => setEdit({})}>+ Add Item</button></div>
       <Loaded state={list}>{(all) => {
         const rows = all.filter((m) => `${m.name} ${m.category}`.toLowerCase().includes(find.toLowerCase()));
-        return <><div className="panel scroll"><table className="t"><thead><tr><th>Item</th><th>Category</th><th className="num">Price</th><th>Available</th><th /></tr></thead>
-          <tbody>{rows.map((m) => <tr key={m.id}><td><b>{m.name}</b><div className="mute">{m.description}</div></td><td>{m.category}</td><td className="num">{rs(m.price)}</td>
-            <td><label className="check"><input type="checkbox" aria-label={`${m.name} available`} checked={!!m.available} onChange={() => flip(m)} />{m.available ? "Yes" : "No"}</label></td>
+        return <><Boxes items={[["Total Items", all.length, "plain"], ["Available", all.filter((m) => m.available).length, "green"], ["Unavailable", all.filter((m) => !m.available).length, "red"]]} />
+          <div className="panel flush"><table className="t"><thead><tr><th>Image</th><th>Name</th><th>Category</th><th className="num">Price</th><th>Available</th><th /></tr></thead>
+          <tbody>{rows.map((m) => <tr key={m.id}><td><Pic src={m.img} /></td><td><b>{m.name}</b><div className="mute">{m.description}</div></td><td><span className="tag t-orange">{m.category}</span></td><td className="num oid">{rs(m.price)}</td>
+            <td><label className="tog"><input type="checkbox" aria-label={`${m.name} available`} checked={!!m.available} onChange={() => flip(m)} /><i /></label></td>
             <td><div className="row" style={{ justifyContent: "end", flexWrap: "nowrap" }}><button className="b sm" onClick={() => setEdit(m)}>Edit</button><button className="b sm quiet warn" onClick={() => del(m)}>Delete</button></div></td></tr>)}</tbody></table>
           {!rows.length && <Empty title="No item found" />}</div>
           {edit && <MenuForm m={edit} cats={[...new Set(all.map((x) => x.category))]} onClose={() => setEdit(null)} onDone={() => { setEdit(null); list.reload(); }} />}</>;
@@ -52,11 +54,18 @@ export function TablesAdmin() {
   const copy = async (t) => { const u = `${location.origin}/order?table=${t.table_no}`; try { await navigator.clipboard.writeText(u); say(`Copied ${u}`); } catch { say(u); } };
   return (
     <>
-      <div className="head"><h1>Tables</h1><form className="row" onSubmit={add}><input required maxLength={10} placeholder="T21" aria-label="New table number" value={no} onChange={(e) => setNo(e.target.value)} style={{ width: 110 }} /><button className="b pri">Add table</button></form></div>
-      <p className="mute" style={{ marginBottom: 14 }}>A table becomes free by itself once its bill is paid. The guest link is what goes into that table&apos;s QR code.</p>
-      <Loaded state={list}>{(rows) => <div className="panel scroll"><table className="t"><thead><tr><th>Table</th><th>Status</th><th>Guest</th><th>Open orders</th><th className="num">Amount</th><th /></tr></thead>
-        <tbody>{rows.map((t) => <tr key={t.table_no}><td><b>{t.table_no}</b></td><td><span className={`tag ${t.status === "free" ? "t-green" : "t-amber"}`}>{t.status === "free" ? "Free" : "Occupied"}</span></td><td>{t.guest_name}</td><td>{t.orders.map((o) => o.id.replace("ORD-", "#")).join(", ")}</td><td className="num">{t.total ? rs(t.total) : ""}</td>
-          <td><div className="row" style={{ justifyContent: "end", flexWrap: "nowrap" }}><button className="b sm" onClick={() => copy(t)}>Copy guest link</button>{t.status === "free" ? <button className="b sm quiet warn" onClick={() => act(t, true)}>Delete</button> : !t.orders.length && <button className="b sm" onClick={() => act(t)}>Mark free</button>}</div></td></tr>)}</tbody></table></div>}</Loaded>
+      <div className="head"><h1>Table Status Board</h1><form className="row" onSubmit={add}><input required maxLength={10} placeholder="T21" aria-label="New table number" value={no} onChange={(e) => setNo(e.target.value)} style={{ width: 110 }} /><button className="b pri">+ Add Table</button></form></div>
+      <Loaded state={list}>{(rows) => {
+        const free = rows.filter((t) => t.status === "free").length;
+        return <><Boxes cls="wide3" items={[["Tables Free", free, "green"], ["Tables Occupied", rows.length - free, "orange"], ["Total Tables", rows.length, "plain"]]} />
+          <div className="tables">{rows.map((t) => { const occ = t.status !== "free"; return (
+            <div key={t.table_no} className={`tbl ${occ ? "occ" : ""}`}>
+              <div className="row"><b className="no">{t.table_no}</b><span className={`tag sp ${occ ? "t-orange" : "t-green"}`} style={{ fontSize: 11 }}>{occ ? "Occupied" : "Free"}</span></div>
+              {occ ? <><strong>{t.guest_name || "Guest"}</strong>{t.guest_phone && <p>{t.guest_phone}</p>}{t.orders.length > 0 && <p>{t.orders.length} open order{t.orders.length > 1 ? "s" : ""} · {rs(t.total)}</p>}{t.occupied_at && <p>Since {time(t.occupied_at)}</p>}</> : "Available"}
+              <div className="acts"><button className="b sm" onClick={() => copy(t)}>QR link</button>{!occ ? <button className="b sm warn" onClick={() => act(t, true)}>Delete</button> : !t.orders.length && <button className="b sm go" onClick={() => act(t)}>Mark as Free</button>}</div>
+            </div>); })}</div>
+          <p className="mute" style={{ marginTop: 16 }}>A table becomes free by itself once its bill is paid. The QR link opens the guest menu for that table.</p></>;
+      }}</Loaded>
     </>
   );
 }
@@ -68,24 +77,23 @@ export function UsersAdmin({ user }) {
   const list = useLoad(() => api("/users"));
   return (
     <>
-      <div className="head"><h1>Staff logins</h1><button className="b pri" onClick={() => setEdit({})}>Add login</button></div>
+      <div className="head"><h1>Staff PIN Management</h1><button className="b pri" onClick={() => setEdit({})}>+ Add Staff</button></div>
       <Loaded state={list}>{(rows) => <>
-        {rows.some((u) => u.default_pin && u.active) && <p className="note" role="alert">Some logins still use the starting PIN. Change them before going live: anyone can guess 1234 or 9999.</p>}
-        <div className="panel scroll"><table className="t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>PIN</th><th /></tr></thead>
-          <tbody>{rows.map((u) => <tr key={u.id}><td><b>{u.name}</b>{!u.active && <> <span className="tag t-grey">Switched off</span></>}</td><td>{u.username}</td><td>{ROLES[u.role]}</td><td>{u.default_pin ? <b className="neg">Starting PIN</b> : "Changed"}</td><td className="num"><button className="b sm" onClick={() => setEdit(u)}>Edit</button></td></tr>)}</tbody></table></div></>}</Loaded>
+        {rows.some((u) => u.default_pin && u.active) && <p className="note" role="alert">Some staff still use the starting PIN. Change them before going live: anyone can guess 1234 or 9999.</p>}
+        <div className="panel flush"><table className="t"><thead><tr><th>Name</th><th>Role</th><th>PIN</th><th /></tr></thead>
+          <tbody>{rows.map((u) => <tr key={u.id}><td><b>{u.name}</b>{!u.active && <> <span className="tag t-grey">Switched off</span></>}</td><td><span className="tag t-grey">{ROLES[u.role]}</span></td><td>{u.default_pin ? <b className="neg">Starting PIN</b> : "Changed"}</td><td className="num"><button className="b sm" onClick={() => setEdit(u)}>Edit</button></td></tr>)}</tbody></table></div></>}</Loaded>
       {edit && <UserForm u={edit} self={edit.id === user.id} onClose={() => setEdit(null)} onDone={() => { setEdit(null); list.reload(); }} />}
     </>
   );
 }
 function UserForm({ u, self, onDone, onClose }) {
   const { run } = useUI(); const [busy, lock] = useBusy();
-  const { f, set, bind } = useForm({ name: "", username: "", role: "sales", active: 1, ...u, pin: "" });
+  const { f, set, bind } = useForm({ name: "", role: "sales", active: 1, ...u, pin: "" });
   const save = (e) => { e.preventDefault(); lock(async () => (await run(() => (u.id ? api(`/users/${u.id}`, "PUT", f) : api("/users", f)), "Saved")) && onDone()); };
-  return <Modal title={u.id ? `Edit ${u.name}` : "Add login"} onClose={onClose}><form onSubmit={save}>
+  return <Modal title={u.id ? `Edit ${u.name}` : "Add staff"} onClose={onClose}><form onSubmit={save}>
     <Field label="Name"><input required maxLength={100} {...bind("name")} /></Field>
-    <div className="two"><Field label="Username"><input required maxLength={40} autoCapitalize="none" autoComplete="off" {...bind("username")} /></Field>
-      <Field label="Role"><select {...bind("role")} disabled={self}>{Object.entries(ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field></div>
-    <Field label={u.id ? "New PIN (leave empty to keep the old one)" : "PIN"} hint="4 to 8 digits"><input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} required={!u.id} {...bind("pin")} /></Field>
+    <Field label="Role"><select {...bind("role")} disabled={self}>{Object.entries(ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+    <Field label={u.id ? "New PIN (leave empty to keep the old one)" : "PIN"} hint="4 to 8 digits. Each person needs a different PIN; it shows who took the order."><input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} required={!u.id} {...bind("pin")} /></Field>
     {u.id && !self && <label className="check"><input type="checkbox" checked={!!f.active} onChange={(e) => set("active", e.target.checked ? 1 : 0)} />Can log in</label>}
     <button className="b pri full" disabled={busy}>Save</button></form></Modal>;
 }

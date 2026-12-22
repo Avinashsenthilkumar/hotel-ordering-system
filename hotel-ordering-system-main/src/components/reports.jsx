@@ -8,7 +8,7 @@ const Table = ({ title, head, rows, empty = "Nothing in this period" }) => (
   <section className="panel scroll"><h2>{title}</h2>{rows.length ? <table className="t"><thead><tr>{head.map((h, i) => <th key={h} className={i ? "num" : ""}>{h}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? "num" : ""}>{c}</td>)}</tr>)}</tbody></table> : <p className="mute">{empty}</p>}</section>
 );
-const Stat = ({ label, value, sub, cls }) => <div className="stat"><span>{label}</span><b className={cls}>{value}</b>{sub && <small>{sub}</small>}</div>;
+const Stat = ({ label, value, sub, cls, c = "plain" }) => <div className={`stat c-${c}`}><span>{label}</span><b className={cls}>{value}</b>{sub && <small>{sub}</small>}</div>;
 export { Stat, Table };
 
 function csv(r) {
@@ -38,11 +38,11 @@ export default function Reports() {
         const profit = r.sales.sub - r.sales.discount - r.expenses - r.staff;
         return <>
           <div className="stats">
-            <Stat label="Total sales" value={rs(r.sales.total)} sub={`${r.sales.bills} bills, GST ${rs(r.sales.gst)}`} />
-            <Stat label="Money received" value={rs(r.collected)} sub="After refunds, with advances" />
-            <Stat label="Expenses" value={rs(r.expenses)} />
-            <Stat label="Salary and advances" value={rs(r.staff)} />
-            <Stat label="Sales minus costs" value={rs(profit)} cls={profit < 0 ? "neg" : "pos"} sub="Without GST" />
+            <Stat c="orange" label="Total sales" value={rs(r.sales.total)} sub={`${r.sales.bills} bills, GST ${rs(r.sales.gst)}`} />
+            <Stat c="green" label="Money received" value={rs(r.collected)} sub="After refunds, with advances" />
+            <Stat c="gold" label="Expenses" value={rs(r.expenses)} />
+            <Stat c="purple" label="Salary and advances" value={rs(r.staff)} />
+            <Stat c={profit < 0 ? "red" : "blue"} label="Sales minus costs" value={rs(profit)} sub="Without GST" />
           </div>
           <div className="grid2">
             <Table title="Money in and out" head={["Method", "Received", "Expenses", "Staff", "Net"]} rows={r.money.map((m) => [m.method, rs(m.in), rs(m.expenses), rs(m.staff), <b key="n">{rs(m.net)}</b>])} />

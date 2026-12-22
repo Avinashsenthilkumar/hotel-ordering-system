@@ -14,7 +14,7 @@ export default function Employees({ user }) {
   return (
     <>
       <div className="head"><h1>Employees</h1><input type="month" aria-label="Salary month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /><button className="b pri" onClick={() => setEdit({})}>Add employee</button></div>
-      <Loaded state={list}>{(rows) => rows.length ? <div className="panel scroll"><table className="t">
+      <Loaded state={list}>{(rows) => rows.length ? <div className="panel flush"><table className="t">
         <thead><tr><th>Name</th><th className="num">Salary</th><th className="num">Advance taken</th><th className="num">Salary paid</th><th className="num">Balance</th><th /></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
           <td><button className="link" onClick={() => setPay({ ...r, view: true })}>{r.name}</button><div className="mute">{r.job}{!r.active && " (left)"}</div></td>

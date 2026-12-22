@@ -12,15 +12,17 @@ Tables are created or upgraded on the first request. A v2 database can be used a
 
 ## Logins
 
-| Role | Username | Starting PIN | Opens |
-|---|---|---|---|
-| Admin | admin | `ADMIN_PIN`, or 9999 | /admin |
-| Cashier | cashier | `CASHIER_PIN`, or 1234 | /cashier |
-| Sales | sales | v2 service PIN, or 1234 | /sales |
-| Kitchen manager | kitchen | v2 kitchen PIN, or 1234 | /kitchen |
-| TV monitor | monitor | v2 display PIN, or 1234 | /monitor |
+Open `/staff`, choose the role, enter the PIN.
 
-Everyone logs in at `/staff`. Change the PINs and add a login per person in Admin > Staff Logins. Five wrong PINs lock a login for 5 minutes.
+| Role | Starting PIN | Opens |
+|---|---|---|
+| Admin | `ADMIN_PIN`, or 9999 | /admin |
+| Cashier | `CASHIER_PIN`, or 1234 | /cashier |
+| Sales | v2 service PIN, or 1234 | /sales |
+| Kitchen | v2 kitchen PIN, or 1234 | /kitchen |
+| Display Board | v2 display PIN, or 1234 | /monitor |
+
+Change the PINs in Admin > Staff PINs. Add each person there with their own PIN: the PIN tells the app who is working. Five wrong PINs lock that role's login for 5 minutes; screens already logged in keep working.
 
 ## Order flow
 
