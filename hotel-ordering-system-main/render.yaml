@@ -2,14 +2,15 @@ services:
   - type: web
     name: hotel-ordering-system
     runtime: node
+    rootDir: hotel-ordering-system-main
     plan: free
     region: singapore
-    buildCommand: cd backend && npm install && cd ../frontend && npm install && npm run build
-    startCommand: cd backend && npm start
+    buildCommand: npm install && npm run build
+    startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "22"
       - key: DB_HOST
         value: mysql-2ff9bc85-subseltechsolution-ffb6.j.aivencloud.com
       - key: DB_PORT
@@ -23,8 +24,6 @@ services:
       - key: DB_PASSWORD
         sync: false
       - key: ADMIN_PIN
-        value: "9999"
-      - key: KITCHEN_PIN
-        value: "1234"
-      - key: SERVICE_PIN
-        value: "1234"
+        sync: false
+      - key: CASHIER_PIN
+        sync: false

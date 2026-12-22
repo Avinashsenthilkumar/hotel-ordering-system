@@ -1,0 +1,10 @@
+/* ── formatting ── */
+export const rs = (n) => `${n < 0 ? "-" : ""}₹${Math.abs(Number(n) || 0).toLocaleString("en-IN")}`;
+const TZ = { timeZone: "Asia/Kolkata" };
+export const time = (d) => (d ? new Date(d).toLocaleTimeString("en-IN", { ...TZ, hour: "2-digit", minute: "2-digit" }) : "");
+export const dateTime = (d) =>
+  d ? new Date(d).toLocaleString("en-IN", { ...TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+export const dayLabel = (d) => new Date(d).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+export const MODE = { dining: "Dine-in", parcel: "Parcel", bulk: "Bulk" };
+export const place = (o) => (o.mode === "dining" ? `Table ${o.table_no}` : MODE[o.mode]);
+export const shortId = (id) => id.replace("ORD-", "#");

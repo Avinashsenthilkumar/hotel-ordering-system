@@ -1,108 +1,51 @@
-# 🏨 The Grand Thanjavur — Hotel Ordering System v2
-### React + Node.js + MySQL · Full Stack
+# Hotel Ordering System v3
 
----
+Next.js full stack (screens and API in one project) with MySQL. Replaces the separate React `frontend` and Express `backend`.
 
-## What's New in v2
+## Run on your computer
 
-| Feature | v1 | v2 |
-|---------|----|----|
-| Guest entry | Role selection screen | QR URL per table (`/table/T01`) |
-| Table selection | Guest picks table | Auto-set from QR URL |
-| "Order More" | Might re-ask table | Same table locked — no re-selection |
-| Admin panel | ❌ | ✅ Add/edit/delete/toggle menu items |
-| Role screen | Guest + Kitchen + Service | Admin + Kitchen + Service (no Guest) |
-| Routing | Single page state | React Router — proper URLs |
+1. Install Node.js 20.9 or newer, and create the database: `CREATE DATABASE hotel_ordering;`
+2. Copy `.env.example` to `.env` and fill in the MySQL details.
+3. `npm install`, then `npm run dev`, then open http://localhost:3000
 
----
+Tables are created or upgraded on the first request. A v2 database can be used as it is: menu, tables, orders and staff PINs are kept.
 
-## URL Structure
+## Logins
 
-| URL | Who uses it | How |
-|-----|-------------|-----|
-| `/table/T01` | Guest at Table 1 | Print QR code pointing here |
-| `/table/T05` | Guest at Table 5 | Each table gets its own QR |
-| `/staff` | All staff | Bookmark or pin on staff devices |
-| `/staff/admin` | Admin | Menu & order management |
-| `/staff/kitchen` | Kitchen | Live order updates |
-| `/staff/service` | Waiters | Serve ready orders, place on behalf |
+| Role | Username | Starting PIN | Opens |
+|---|---|---|---|
+| Admin | admin | `ADMIN_PIN`, or 9999 | /admin |
+| Cashier | cashier | `CASHIER_PIN`, or 1234 | /cashier |
+| Sales | sales | v2 service PIN, or 1234 | /sales |
+| Kitchen manager | kitchen | v2 kitchen PIN, or 1234 | /kitchen |
+| TV monitor | monitor | v2 display PIN, or 1234 | /monitor |
 
----
+Everyone logs in at `/staff`. Change the PINs and add a login per person in Admin > Staff Logins. Five wrong PINs lock a login for 5 minutes.
 
-## Setup
+## Order flow
 
-### 1. MySQL — Create database
-Run in MySQL Workbench:
-```sql
-CREATE DATABASE IF NOT EXISTS hotel_ordering;
-```
+1. Sales: choose table, choose items, save as **Draft** or confirm. Several tables can be open at once, one tab each under New Order.
+2. Confirm: status becomes **Preparing** and the order shows on the kitchen screen and TV.
+3. Kitchen manager marks it **Ready** and the slip prints from the kitchen computer. Sales marks it served.
+4. Sales or cashier generates the bill. All orders of a table go on one bill.
+5. Cashier gives any discount (taken off before GST), collects Cash, UPI or Card, and prints the bill. The table becomes free.
 
-### 2. Set password in backend/.env
-```env
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_mysql_password
-DB_NAME=hotel_ordering
-PORT=5000
+Guest QR orders (`/order?table=T01`, `/parcel`) wait in Active Orders until sales or the cashier confirms them.
 
-ADMIN_PIN=9999
-KITCHEN_PIN=1234
-SERVICE_PIN=1234
-```
+## Printing
 
-### 3. Install & run
-```bash
-# Install all
-npm run install:all
+Slips are laid out for an 80 mm thermal printer. To print without the browser's print window, set that printer as the default and start Chrome with `--kiosk-printing`.
 
-# Terminal 1 — Backend
-cd backend && npm run dev
+## Deploy on Render
 
-# Terminal 2 — Frontend
-cd frontend && npm start
-```
+Web Service, Node. Root Directory: `hotel-ordering-system-main`. Build: `npm install && npm run build`. Start: `npm start`. Set the `DB_` values, `DB_SSL=true` for Aiven, and your own `ADMIN_PIN` and `CASHIER_PIN` before the first start.
 
----
+## Good to know
 
-## Staff PINs
+- Reports are built from v3 bills. Orders served in v2 stay in Admin > All Orders but are not in the sales reports.
+- Reports: "Sales" counts bills by bill date. "Money received" counts payments by payment date, so a bulk advance shows on the day it was paid.
 
-| Role    | PIN  |
-|---------|------|
-| Admin   | 9999 |
-| Kitchen | 1234 |
-| Service | 1234 |
+## Code
 
-Change PINs in `backend/.env`
-
----
-
-## Generating QR Codes for Tables
-
-Use any free QR generator (e.g. https://qr.io) and generate one for each table URL:
-
-```
-Table 1  → http://YOUR_IP:3000/table/T01
-Table 2  → http://YOUR_IP:3000/table/T02
-...
-Table 20 → http://YOUR_IP:3000/table/T20
-```
-
-To find your IP on Windows: open CMD and run `ipconfig` → look for IPv4 Address.
-
----
-
-## Admin Features
-- View all menu items with availability toggle
-- Edit name, price, description, image URL
-- Add new items (any category)
-- Delete items
-- View all orders with status, guest info, total
-
-## Guest Flow
-1. Scan QR at table → Register (name + phone)
-2. Browse menu → add items → cart bar
-3. Choose Dine In (table auto-set) or Parcel
-4. Place order → get Booking ID
-5. Track live status (polls every 3s)
-6. "Order More" → back to same table, table stays locked
+- `src/lib/db.js` schema and upgrades, `src/lib/orders.js` orders and bills, `src/lib/server.js` login and role checks
+- `src/app/api` API routes, `src/components` screens
