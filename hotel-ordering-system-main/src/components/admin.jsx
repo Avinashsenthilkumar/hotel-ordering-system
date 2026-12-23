@@ -105,19 +105,21 @@ export function SettingsAdmin({ settings }) {
   const save = (e) => { e.preventDefault(); lock(async () => { if (await run(() => api("/settings", "PATCH", f), "Settings saved")) location.reload(); }); };
   return (
     <>
-      <div className="head"><h1>Settings</h1></div>
-      <form onSubmit={save} style={{ maxWidth: 640 }}>
-        <section className="panel" style={{ marginBottom: 16 }}><h2>Branding: TV header, login and printed bill</h2>
-          <Field label="Hotel name"><input required maxLength={80} {...bind("hotel_name")} /></Field>
-          <Field label="Line under the name on the TV"><input maxLength={100} {...bind("tagline")} /></Field>
-          <Field label="Logo link" hint="An https:// link to a PNG or JPG"><input type="url" maxLength={500} {...bind("logo_url")} /></Field></section>
-        <section className="panel" style={{ marginBottom: 16 }}><h2>Bill</h2>
-          <Field label="Address"><textarea rows={2} maxLength={250} {...bind("address")} /></Field>
-          <div className="two"><Field label="Phone"><input maxLength={40} {...bind("phone")} /></Field><Field label="GSTIN"><input maxLength={15} {...bind("gstin")} /></Field>
-            <Field label="GST %"><input inputMode="decimal" required {...bind("gst_percent")} /></Field></div>
-          <Field label="Last line on the bill"><input maxLength={200} {...bind("bill_footer")} /></Field></section>
-        <section className="panel" style={{ marginBottom: 16 }}><h2>Expenses</h2><Field label="Expense types" hint="Separate with commas"><input required {...bind("expense_types")} /></Field></section>
-        <button className="b pri" disabled={busy}>Save settings</button>
+      <form onSubmit={save}>
+        <div className="head"><h1>Settings</h1><button className="b pri" disabled={busy}>Save settings</button></div>
+        <div className="set3">
+          <section className="panel"><h2>Branding</h2>
+            <Field label="Hotel name"><input required maxLength={80} {...bind("hotel_name")} /></Field>
+            <Field label="Line under the name on the TV"><input maxLength={100} {...bind("tagline")} /></Field>
+            <Field label="Logo link" hint="An https:// link to a PNG or JPG"><input type="url" maxLength={500} {...bind("logo_url")} /></Field></section>
+          <section className="panel"><h2>Bill</h2>
+            <Field label="Address"><textarea rows={1} maxLength={250} {...bind("address")} /></Field>
+            <div className="two"><Field label="Phone"><input maxLength={40} {...bind("phone")} /></Field><Field label="GSTIN"><input maxLength={15} {...bind("gstin")} /></Field></div>
+            <Field label="Last line on the bill"><input maxLength={200} {...bind("bill_footer")} /></Field></section>
+          <section className="panel"><h2>GST and expenses</h2>
+            <Field label="GST %"><input inputMode="decimal" required {...bind("gst_percent")} /></Field>
+            <Field label="Expense types" hint="Separate with commas"><textarea rows={3} required {...bind("expense_types")} /></Field></section>
+        </div>
       </form>
     </>
   );

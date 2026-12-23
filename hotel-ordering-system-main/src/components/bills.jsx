@@ -54,10 +54,11 @@ function BillModal({ id, user, onClose, changed }) {
     if (reason) change(() => api(`/bills/${id}/void`, { reason }), "Bill cancelled");
   };
   return (
-    <Modal title={`Bill ${b.bill_no}`} onClose={onClose} wide>
+    <Modal title={`Bill ${b.bill_no}`} onClose={onClose} wide={b.status === "unpaid" && cashier ? "pay" : true}>
       <div className="row" style={{ marginBottom: 10 }}><b>{place(b)}</b><Tag s={b.status} /><span className="mute">{b.orders.map((o) => shortId(o.id)).join(", ")}</span><span className="mute sp">{b.created_name}, {dateTime(b.created_at)}</span></div>
-      <table className="t"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
-        <tbody>{b.items.map((i, n) => <tr key={n}><td>{i.name}</td><td className="num">{i.qty}</td><td className="num">{rs(i.price)}</td><td className="num">{rs(i.price * i.qty)}</td></tr>)}</tbody></table>
+      <div className="bill2"><div>
+      <div className="bill-items"><table className="t"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
+        <tbody>{b.items.map((i, n) => <tr key={n}><td>{i.name}</td><td className="num">{i.qty}</td><td className="num">{rs(i.price)}</td><td className="num">{rs(i.price * i.qty)}</td></tr>)}</tbody></table></div>
       <div style={{ margin: "10px 0" }}>
         <div className="sum"><span>Subtotal</span><span>{rs(b.sub)}</span></div>
         {b.discount > 0 && <div className="sum"><span>Discount</span><span>-{rs(b.discount)}</span></div>}
@@ -65,7 +66,7 @@ function BillModal({ id, user, onClose, changed }) {
         <div className="sum tot" style={{ paddingBottom: 4 }}><span>Total</span><span>{rs(b.total)}</span></div>
         {b.payments.map((p) => <div className="sum" key={p.id}><span>{{ advance: "Advance", bill: "Paid", refund: "Refund" }[p.kind]} by {p.method}, {dateTime(p.created_at)}</span><span>{rs(p.amount)}</span></div>)}
         {b.void_reason && <p className="note">Cancelled: {b.void_reason}</p>}
-      </div>
+      </div></div>
       {b.status === "unpaid" && cashier && <div className="panel" style={{ background: "#FFF8F0", marginBottom: 12 }}>
         <form className="row" style={{ alignItems: "end", marginBottom: 12 }} onSubmit={(e) => { e.preventDefault(); change(() => api(`/bills/${id}`, "PATCH", { discount: Number(discount || 0) }), "Discount updated"); }}>
           <div style={{ flex: 1 }}><Field label="Discount (₹, before GST)"><input inputMode="numeric" value={discount} onChange={digits(setDiscount)} placeholder="0" /></Field></div>
@@ -81,6 +82,7 @@ function BillModal({ id, user, onClose, changed }) {
           <button className="b go full big" disabled={busy || !Number(amount)}>Collect {rs(amount)}{Number(amount) < b.balance ? ` of ${rs(b.balance)}` : ""}</button>
         </form>
       </div>}
+      </div>
       <div className="row">
         <button className={`b ${b.status === "paid" || !cashier ? "pri" : ""}`} onClick={() => printBill(id)}>Print bill</button>
         {b.status !== "void" && cashier && (!collected || user.role === "admin") && <button className="b quiet warn sp" disabled={busy} onClick={cancel}>Cancel bill</button>}

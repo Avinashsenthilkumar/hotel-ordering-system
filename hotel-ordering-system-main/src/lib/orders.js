@@ -201,9 +201,9 @@ export async function listOrders({ scope = "active", from, to, status, search })
   return withItems(rows);
 }
 
-/** Only what a TV in the dining hall may show: no names, phones or prices. */
+/** Only what a TV in the dining hall may show: the name, but no phone or price. */
 export const monitorOrders = () =>
-  q(`SELECT id, mode, table_no, status, confirmed_at, ready_at FROM orders
+  q(`SELECT id, mode, table_no, customer, status, confirmed_at, ready_at FROM orders
      WHERE legacy=0 AND status IN ('Preparing','Ready') ORDER BY COALESCE(confirmed_at, created_at)`);
 
 /* ───────────────────────── bills ───────────────────────── */

@@ -59,6 +59,7 @@ function Inner({ area, user, settings }) {
           <Logo /><div><p className="over">{ROLES[area].over}</p><h1>{area === "kitchen" ? "Live Orders" : area === "sales" ? "Service Dashboard" : settings.hotel_name}</h1></div>
           {area === "kitchen" && <Clock />}
           <div className="end">
+            {user.role === "admin" && area !== "admin" && <a className="b sm tint" href="/admin">&larr; Back to Admin</a>}
             {area === "kitchen" && <div className="mini">{[["Cook", n("Preparing"), "blue"], ["Ready", n("Ready"), "green"], ["All", (live.data || []).length, "plain"]].map(([l, v, c]) => <div key={l} className={`c-${c}`}><b>{v}</b><span>{l}</span></div>)}</div>}
             <span className="who">{user.name}</span>
             {area !== "kitchen" && <button className="b sm tint rf" onClick={() => { live.reload(); setFresh((x) => x + 1); }}>Refresh</button>}
@@ -71,7 +72,7 @@ function Inner({ area, user, settings }) {
               {label}{counts[k] > 0 && <span className="n">{counts[k]}</span>}
             </button>
           ))}
-          {area === "admin" && <><a href="/kitchen">Kitchen</a><a href="/monitor" target="_blank">Display Board</a></>}
+          {area === "admin" && <><a href="/kitchen">Kitchen</a><a href="/monitor">Display Board</a></>}
         </nav>}
       </div>
       <main className="main" style={area === "kitchen" ? { padding: 0, display: "flex", flexDirection: "column" } : undefined}>

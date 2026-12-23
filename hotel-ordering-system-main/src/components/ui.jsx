@@ -40,7 +40,7 @@ export function Modal({ title, onClose, children, wide }) {
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);
   return (
-    <dialog ref={ref} className={wide ? "wide" : ""} onClose={onClose} onMouseDown={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className={wide ? `wide ${wide === true ? "" : wide}` : ""} onClose={onClose} onMouseDown={(e) => e.target === ref.current && ref.current.close()}>
       <div className="modal">
         <header><h2>{title}</h2><button className="b quiet" onClick={() => ref.current.close()}>Close</button></header>
         {children}

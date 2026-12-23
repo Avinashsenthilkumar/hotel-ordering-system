@@ -103,35 +103,39 @@ export default function OrderPad({ user, settings, pads, pad, setPad, showPad, o
     </div>
   );
   if (show) return (
-    <div className="review">
-      <button className="b quiet sm" style={{ marginBottom: 12, paddingLeft: 0 }} onClick={() => setShow(false)}>&larr; Back to Menu</button>
-      {head("Review Order")}
+    <div className="review fit">
+      <div className="rv-head"><button className="b sm" onClick={() => setShow(false)}>&larr; Back to Menu</button>{head("Review Order")}</div>
       {gone > 0 && menu.data && <p className="note">{gone} item{gone > 1 ? "s are" : " is"} not available now and will be left out.</p>}
-      <span className="lbl">Items</span>
-      <div className="panel lines">{lines.length ? lines.map((m) => <div className="line" key={m.id}><Pic src={m.img} /><b>{m.name}<span className="mute">{rs(m.price)}</span></b>{stepper(m)}<em>{rs(m.price * pad.cart[m.id])}</em></div>) : <p className="empty">No items. Go back to the menu and add some.</p>}</div>
-      <span className="lbl">{bulk ? "Customer and delivery" : "Guest details (optional)"}</span>
-      <div className="panel guest">
-        <div className="two">
-          <Field label="Name"><input maxLength={100} placeholder="Guest name" value={pad.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
-          <Field label="Phone"><input inputMode="numeric" maxLength={10} placeholder="10-digit" value={pad.phone} onChange={(e) => set({ phone: digits(e.target.value) })} /></Field>
-        </div>
-        {bulk && <>
-          <Field label="Deliver on"><input type="datetime-local" value={pad.due_at} onChange={(e) => set({ due_at: e.target.value })} /></Field>
-          {!pad.editing && <div className="two">
-            <Field label="Advance (₹)"><input inputMode="numeric" value={pad.advance} onChange={(e) => set({ advance: digits(e.target.value) })} /></Field>
-            <Field label="Paid by"><select value={pad.advance_method} onChange={(e) => set({ advance_method: e.target.value })}><option>Cash</option><option>UPI</option><option>Card</option></select></Field>
+      <div className="rv">
+        <section className="panel rv-items">
+          <h2>Items <span className="mute">{count}</span></h2>
+          <div className="rv-scroll">{lines.length ? lines.map((m) => <div className="line" key={m.id}><Pic src={m.img} /><b>{m.name}<span className="mute">{rs(m.price)}</span></b>{stepper(m)}<em>{rs(m.price * pad.cart[m.id])}</em></div>) : <p className="empty">No items. Go back to the menu and add some.</p>}</div>
+        </section>
+        <section className="panel rv-side">
+          <h2>{bulk ? "Customer and delivery" : "Guest details (optional)"}</h2>
+          <div className="two">
+            <Field label="Name"><input maxLength={100} placeholder="Guest name" value={pad.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
+            <Field label="Phone"><input inputMode="numeric" maxLength={10} placeholder="10-digit" value={pad.phone} onChange={(e) => set({ phone: digits(e.target.value) })} /></Field>
+          </div>
+          {bulk && <div className={pad.editing ? "" : "three"}>
+            <Field label="Deliver on"><input type="datetime-local" value={pad.due_at} onChange={(e) => set({ due_at: e.target.value })} /></Field>
+            {!pad.editing && <>
+              <Field label="Advance (₹)"><input inputMode="numeric" value={pad.advance} onChange={(e) => set({ advance: digits(e.target.value) })} /></Field>
+              <Field label="Paid by"><select value={pad.advance_method} onChange={(e) => set({ advance_method: e.target.value })}><option>Cash</option><option>UPI</option><option>Card</option></select></Field></>}
           </div>}
-        </>}
-        <Field label="Note for kitchen"><input maxLength={255} placeholder="Less spicy, no onion" value={pad.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+          <Field label="Note for kitchen"><input maxLength={255} placeholder="Less spicy, no onion" value={pad.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+          <div className="rv-pay">
+            <div className="sum"><span>Subtotal</span><span>{rs(sub)}</span></div>
+            <div className="sum"><span>GST ({settings.gst_percent}%)</span><span>{rs(gst)}</span></div>
+            <div className="sum tot"><span>Total</span><span>{rs(sub + gst)}</span></div>
+            <label className="check"><input type="checkbox" checked={slip} onChange={(e) => { setSlip(e.target.checked); autoKot.set(e.target.checked); }} />Print kitchen slip on confirm</label>
+            <div className="rv-btns">
+              <button className="b big" disabled={busy || !count} onClick={() => save(false)}>{bulk ? "Save, send later" : "Save as draft"}</button>
+              <button className="b pri big" disabled={busy || !count} onClick={() => save(true)}>Confirm, Send to Kitchen &rarr;</button>
+            </div>
+          </div>
+        </section>
       </div>
-      <div className="panel">
-        <div className="sum"><span>Subtotal</span><span>{rs(sub)}</span></div>
-        <div className="sum"><span>GST ({settings.gst_percent}%)</span><span>{rs(gst)}</span></div>
-        <div className="sum tot"><span>Total</span><span>{rs(sub + gst)}</span></div>
-      </div>
-      <label className="check"><input type="checkbox" checked={slip} onChange={(e) => { setSlip(e.target.checked); autoKot.set(e.target.checked); }} />Print kitchen slip on confirm</label>
-      <button className="b pri full big" disabled={busy || !count} style={{ margin: "10px 0" }} onClick={() => save(true)}>Confirm, Send to Kitchen &rarr;</button>
-      <button className="b full big" disabled={busy || !count} onClick={() => save(false)}>{bulk ? "Save, send to kitchen later" : "Save as draft"}</button>
     </div>
   );
   return (
