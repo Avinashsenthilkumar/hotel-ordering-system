@@ -30,11 +30,13 @@ Change the PINs in Admin > Staff PINs. Add each person there with their own PIN:
 2. Confirm: status becomes **Preparing** and the order shows on the kitchen screen and TV.
 3. Kitchen manager marks it **Ready** and the slip prints from the kitchen computer. Sales marks it served.
 4. Sales or cashier generates the bill. All orders of a table go on one bill.
-5. Cashier gives any discount (taken off before GST), collects Cash, UPI or Card, and prints the bill. The table becomes free.
+5. Cashier gives any discount (taken off before GST), collects Cash, UPI or Card, and prints the bill. The table becomes free and the order moves from Active Orders to All Orders. If the kitchen has not finished it, it stays on the kitchen screen until marked ready.
 
 Guest QR orders (`/order?table=T01`, `/parcel`) wait in Active Orders until sales or the cashier confirms them.
 
-## Food stock
+## Food stock (hidden for now)
+
+Set `FOOD_STOCK` to `true` in `src/lib/format.js` to switch it on. Quantities already saved are kept.
 
 Kitchen > Food Stock (also in Admin): set how many plates of a dish are left. Confirming an order takes its plates out, cancelling it before it is served puts them back. At 0 the dish shows "Sold out" to staff and disappears from the guest menu. A dish without a number has no limit. Bulk orders are checked only when they are sent to the kitchen.
 

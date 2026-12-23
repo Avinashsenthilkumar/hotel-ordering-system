@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { usePathname } from "next/navigation";
-import { api } from "@/lib/client";
+import { api, FOOD_STOCK } from "@/lib/client";
 import { UIProvider, useLoad } from "./ui";
 import { Logo, ROLES } from "./brand";
 import { Clock } from "./clock";
@@ -22,14 +22,15 @@ const POS = [
   ["order", "New Order", OrderPad],
   ["active", "Active Orders", ActiveOrders],
 ];
+const STOCK = FOOD_STOCK ? [["stock", "Food Stock", Stock]] : [];
 const NAV = {
   sales: [...POS, ["bills", "Bill Generated", Bills]],
-  cashier: [...POS, ["bills", "Billing & Payment", Bills], ["expenses", "Expenses", Expenses], ["employees", "Employees", Employees], ["reports", "Reports", Reports]],
-  kitchen: [["orders", "Orders", Kitchen], ["stock", "Food Stock", Stock]],
+  cashier: [...POS, ["history", "All Orders", OrderHistory], ["bills", "Billing & Payment", Bills], ["expenses", "Expenses", Expenses], ["employees", "Employees", Employees], ["reports", "Reports", Reports]],
+  kitchen: [["orders", "Orders", Kitchen], ...STOCK],
   admin: [
     ["analytics", "Analytics", Dashboard], ...POS, ["bills", "Invoice & Payment", Bills], ["reports", "Reports", Reports],
     ["expenses", "Expenses", Expenses], ["employees", "Employees", Employees], ["history", "All Orders", OrderHistory],
-    ["tables", "Tables", TablesAdmin], ["menu", "Menu Management", MenuAdmin], ["stock", "Food Stock", Stock], ["users", "Staff PINs", UsersAdmin], ["settings", "Settings", SettingsAdmin],
+    ["tables", "Tables", TablesAdmin], ["menu", "Menu Management", MenuAdmin], ...STOCK, ["users", "Staff PINs", UsersAdmin], ["settings", "Settings", SettingsAdmin],
   ],
 };
 

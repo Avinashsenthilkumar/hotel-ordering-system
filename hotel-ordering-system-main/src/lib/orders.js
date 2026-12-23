@@ -1,5 +1,6 @@
 import { q, one, tx } from "./db";
 import { fail, getSettings, int, text, phone, method } from "./server";
+import { FOOD_STOCK } from "./format";
 import { istDay, financialYear, utcRange } from "./dates";
 
 const OPEN = "o.legacy=0 AND o.status<>'Cancelled'";
@@ -39,7 +40,7 @@ async function priceItems(raw, conn, maxQty, checkStock = true) {
   return [...qty].map(([id, n]) => {
     const m = menu.find((x) => x.id === id);
     if (!m || !m.available) fail(`${m?.name || "An item"} is not available now. Remove it and try again.`);
-    if (checkStock && m.stock != null && m.stock < n) fail(shortOf(m));
+    if (FOOD_STOCK && checkStock && m.stock != null && m.stock < n) fail(shortOf(m));
     return { item_id: id, name: m.name, price: m.price, qty: n, img: m.img };
   });
 }
@@ -56,6 +57,7 @@ async function saveItems(id, items, conn) {
 
 /** Take the plates out of the kitchen's stock when an order is confirmed. */
 async function takeStock(orderId, conn) {
+  if (!FOOD_STOCK) return;
   for (const i of await q("SELECT id, item_id, qty FROM order_items WHERE order_id=? ORDER BY item_id", [orderId], conn)) {
     const m = await one("SELECT name, stock FROM menu WHERE id=? FOR UPDATE", [i.item_id], conn);
     if (!m || m.stock == null) continue;
@@ -203,32 +205,46 @@ export async function orderAction(id, name, user) {
   return getOrder(id);
 }
 
+/** A paid order that has been ready for 15 minutes was picked up: take it off the kitchen screen and the TV. */
+const closePaid = () =>
+  q(`UPDATE orders o JOIN bills b ON b.id=o.bill_id SET o.status='Collected'
+     WHERE o.legacy=0 AND o.status='Ready' AND b.status='paid' AND o.ready_at < NOW() - INTERVAL 15 MINUTE`);
+
 export async function listOrders({ scope = "active", from, to, status, search }) {
-  const base = "SELECT o.*, b.bill_no, b.status AS bill_status FROM orders o LEFT JOIN bills b ON b.id=o.bill_id WHERE ";
+  const base = "SELECT o.*, b.bill_no, b.status AS bill_status, b.paid_at FROM orders o LEFT JOIN bills b ON b.id=o.bill_id WHERE ";
   let rows;
   if (scope === "active")
-    rows = await q(`${base}${OPEN} AND (o.bill_id IS NULL OR o.status IN ('Preparing','Ready')) ORDER BY o.created_at`);
-  else if (scope === "kitchen")
+    rows = await q(`${base}${OPEN} AND (o.bill_id IS NULL OR b.status='unpaid') ORDER BY o.created_at`);
+  else if (scope === "kitchen") {
+    await closePaid();
     rows = await q(`${base}o.legacy=0 AND o.status IN ('Preparing','Ready') ORDER BY COALESCE(o.confirmed_at,o.created_at)`);
-  else {
+  } else {
     const [a, b] = utcRange(from || istDay(), to || istDay());
-    const p = [a, b];
-    let w = "o.created_at>=? AND o.created_at<?";
+    // An order from yesterday that was paid today belongs in today's list too
+    const p = [a, b, a, b];
+    let w = "((o.created_at>=? AND o.created_at<?) OR (b.status='paid' AND b.paid_at>=? AND b.paid_at<?))";
     if (status) { w += " AND o.status=?"; p.push(status); }
     if (search) {
       const s = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
       w += " AND (o.id LIKE ? OR o.customer LIKE ? OR o.phone LIKE ? OR o.table_no LIKE ?)";
       p.push(s, s, s, s);
     }
-    rows = await q(`${base}${w} ORDER BY o.created_at DESC LIMIT 500`, p);
+    rows = await q(`${base}${w} ORDER BY COALESCE(b.paid_at, o.created_at) DESC, o.created_at DESC LIMIT 500`, p);
+    const ids = [...new Set(rows.map((o) => o.bill_id).filter(Boolean))];
+    if (ids.length) {
+      const pays = await q("SELECT bill_id, GROUP_CONCAT(DISTINCT method ORDER BY method SEPARATOR ', ') AS m FROM payments WHERE bill_id IN (?) AND kind<>'refund' GROUP BY bill_id", [ids]);
+      rows = rows.map((o) => ({ ...o, paid_by: pays.find((x) => x.bill_id === o.bill_id)?.m || "" }));
+    }
   }
   return withItems(rows);
 }
 
 /** Only what a TV in the dining hall may show: the name, but no phone or price. */
-export const monitorOrders = () =>
-  q(`SELECT id, mode, table_no, customer, status, confirmed_at, ready_at FROM orders
+export async function monitorOrders() {
+  await closePaid();
+  return q(`SELECT id, mode, table_no, customer, status, confirmed_at, ready_at FROM orders
      WHERE legacy=0 AND status IN ('Preparing','Ready') ORDER BY COALESCE(confirmed_at, created_at)`);
+}
 
 /* ───────────────────────── bills ───────────────────────── */
 async function hydrateBills(bills, conn) {

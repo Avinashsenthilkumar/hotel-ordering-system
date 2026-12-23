@@ -10,3 +10,5 @@ export const place = (o) => (o.mode === "dining" ? `Table ${o.table_no}` : MODE[
 export const shortId = (id) => id.replace("ORD-", "#");
 /** This many plates or fewer counts as low */
 export const LOW_STOCK = 5;
+/** Food stock is hidden for now. Change to true to bring back the Food Stock tabs, "3 left" and "Sold out". */
+export const FOOD_STOCK = false;

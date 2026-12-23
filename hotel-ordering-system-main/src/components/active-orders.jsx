@@ -43,7 +43,8 @@ function Group({ g, user, live, go, openPad, setOpenBill }) {
   const f = g[0];
   const unbilled = g.filter((o) => !o.bill_id);
   const billable = unbilled.filter((o) => !waiting(o));
-  const total = unbilled.reduce((s, o) => s + o.total, 0);
+  const total = g.reduce((s, o) => s + o.total, 0);
+  const bills = [...new Map(g.filter((o) => o.bill_id).map((o) => [o.bill_id, o.bill_no]))];
 
   const act = (o, action, msg) => lock(async () => {
     const r = await run(() => api(`/orders/${o.id}/action`, { action }), msg);
@@ -88,6 +89,7 @@ function Group({ g, user, live, go, openPad, setOpenBill }) {
         {f.mode === "dining" && <button className="b" onClick={() => { const d = g.find(waiting); openPad(d ? padFrom(d) : { ...emptyPad, table: f.table_no }); go("order"); }}>Add items</button>}
         <button className="b pri" disabled={busy || !billable.length || unbilled.some(waiting)} onClick={bill}>Generate bill</button>
       </footer>}
+      {bills.map(([id, no]) => <footer key={id}><button className={`b ${user.role === "sales" ? "" : "go"}`} onClick={() => { setOpenBill(id); go("bills"); }}>{user.role === "sales" ? "View bill" : "Collect payment"} {no}</button></footer>)}
     </article>
   );
 }
