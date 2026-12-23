@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { api, autoKot, printKot, rs, shortId, MODE } from "@/lib/client";
+import { api, autoKot, LOW_STOCK, printKot, rs, shortId, MODE } from "@/lib/client";
 import { Empty, Field, Loaded, Seg, useBusy, useLoad, useUI } from "./ui";
 import { Pic } from "./brand";
 import { emptyPad, isBlank, padFrom } from "./pads";
@@ -12,13 +12,22 @@ export default function OrderPad({ user, settings, pads, pad, setPad, showPad, o
   const [find, setFind] = useState("");
   const [show, setShow] = useState(false);
   const [slip, setSlip] = useState(autoKot.get);
-  const menu = useLoad(() => api("/menu"));
+  const menu = useLoad(() => api("/menu?pos=1"), [], 8000);
   const set = (p) => setPad((x) => ({ ...x, ...p }));
-  const setQty = (id, n) => setPad((x) => {
-    const cart = { ...x.cart };
-    if (n > 0) cart[id] = Math.min(n, 5000); else delete cart[id];
-    return { ...x, cart };
-  });
+  const setQty = (id, want) => {
+    // Bulk orders are for another day, so today's stock does not limit them
+    const m = (menu.data || []).find((x) => x.id === id);
+    const max = pad.mode !== "bulk" && m?.stock != null ? m.stock : 5000;
+    if (want > max && max < 5000) say(max ? `Only ${max} left of ${m.name}` : `${m.name} is sold out`, true);
+    const n = want > (pad.cart[id] || 0) ? Math.max(Math.min(want, max), Math.min(pad.cart[id] || 0, max)) : want;
+    setPad((x) => {
+      const cart = { ...x.cart };
+      if (n > 0) cart[id] = n; else delete cart[id];
+      return { ...x, cart };
+    });
+  };
+  const left = (m) => (pad.mode === "bulk" || m.stock == null ? null : m.stock);
+  const short = (m) => left(m) != null && (pad.cart[m.id] || 0) > left(m);
   const items = menu.data || [];
   const cats = useMemo(() => ["All", ...new Set((menu.data || []).map((m) => m.category))], [menu.data]);
   const lines = items.filter((m) => pad.cart[m.id]);
@@ -109,7 +118,7 @@ export default function OrderPad({ user, settings, pads, pad, setPad, showPad, o
       <div className="rv">
         <section className="panel rv-items">
           <h2>Items <span className="mute">{count}</span></h2>
-          <div className="rv-scroll">{lines.length ? lines.map((m) => <div className="line" key={m.id}><Pic src={m.img} /><b>{m.name}<span className="mute">{rs(m.price)}</span></b>{stepper(m)}<em>{rs(m.price * pad.cart[m.id])}</em></div>) : <p className="empty">No items. Go back to the menu and add some.</p>}</div>
+          <div className="rv-scroll">{lines.length ? lines.map((m) => <div className="line" key={m.id}><Pic src={m.img} /><b>{m.name}<span className="mute">{rs(m.price)}</span>{short(m) && <span className="neg">{m.stock ? `Only ${m.stock} left` : "Sold out"}</span>}</b>{stepper(m)}<em>{rs(m.price * pad.cart[m.id])}</em></div>) : <p className="empty">No items. Go back to the menu and add some.</p>}</div>
         </section>
         <section className="panel rv-side">
           <h2>{bulk ? "Customer and delivery" : "Guest details (optional)"}</h2>
@@ -146,9 +155,9 @@ export default function OrderPad({ user, settings, pads, pad, setPad, showPad, o
       <input type="search" placeholder="Search menu items..." aria-label="Search item" value={find} onChange={(e) => setFind(e.target.value)} style={{ marginBottom: 16, maxWidth: 340 }} />
       <Loaded state={menu}>{() => shown.length ? (
         <div className="prods">{shown.map((m) => (
-          <div key={m.id} className={`prod ${pad.cart[m.id] ? "on" : ""}`}>
-            <div className="pic"><Pic src={m.img} /><span className="price">{rs(m.price)}</span></div>
-            <div className="bd"><b>{m.name}</b><div>{pad.cart[m.id] ? stepper(m) : <button className="addb" aria-label={`Add ${m.name}`} onClick={() => setQty(m.id, 1)}>+ Add</button>}</div></div>
+          <div key={m.id} className={`prod ${pad.cart[m.id] ? "on" : ""} ${left(m) === 0 ? "out" : ""}`}>
+            <div className="pic"><Pic src={m.img} /><span className="price">{rs(m.price)}</span>{left(m) != null && <span className={`left ${left(m) <= LOW_STOCK ? "low" : ""}`}>{left(m) ? `${left(m)} left` : "Sold out"}</span>}</div>
+            <div className="bd"><b>{m.name}</b><div>{pad.cart[m.id] ? stepper(m) : <button className="addb" disabled={left(m) === 0} aria-label={`Add ${m.name}`} onClick={() => setQty(m.id, 1)}>+ Add</button>}</div></div>
           </div>))}</div>
       ) : <Empty title="No item found" />}</Loaded>
       {count > 0 && <div className="cartbar"><button onClick={() => { setShow(true); window.scrollTo(0, 0); }}><i>{count} item{count > 1 ? "s" : ""}</i>Review &amp; Confirm<span>{rs(sub)} &rarr;</span></button></div>}

@@ -8,3 +8,5 @@ export const dayLabel = (d) => new Date(d).toLocaleDateString("en-IN", { timeZon
 export const MODE = { dining: "Dine-in", parcel: "Parcel", bulk: "Bulk" };
 export const place = (o) => (o.mode === "dining" ? `Table ${o.table_no}` : MODE[o.mode]);
 export const shortId = (id) => id.replace("ORD-", "#");
+/** This many plates or fewer counts as low */
+export const LOW_STOCK = 5;

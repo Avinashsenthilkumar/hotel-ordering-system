@@ -17,17 +17,21 @@ function beep() {
   } catch {}
 }
 
+/** Rings for each new order, whichever kitchen tab is open */
+export function useNewOrderBeep(live, on) {
+  const seen = useRef(null);
+  useEffect(() => {
+    if (!on || !live.data) return;
+    if (seen.current && live.data.some((o) => o.status === "Preparing" && !seen.current.has(o.id))) beep();
+    seen.current = new Set([...(seen.current || []), ...live.data.map((o) => o.id)]);
+  }, [live.data, on]);
+}
+
 /** One screen: preparing on the left, ready on the right. Marking ready prints the slip. */
 export function Kitchen({ live }) {
   const { run, say } = useUI();
   const [busy, lock] = useBusy();
   const now = useNow();
-  const seen = useRef(null);
-  useEffect(() => {
-    if (!live.data) return;
-    if (seen.current && live.data.some((o) => o.status === "Preparing" && !seen.current.has(o.id))) beep();
-    seen.current = new Set([...(seen.current || []), ...live.data.map((o) => o.id)]);
-  }, [live.data]);
   const act = (o, action, msg) => lock(async () => {
     const done = await run(() => api(`/orders/${o.id}/action`, { action }));
     if (done) {

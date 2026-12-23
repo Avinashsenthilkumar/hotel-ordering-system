@@ -15,7 +15,8 @@ import Reports from "./reports";
 import Dashboard from "./dashboard";
 import OrderHistory from "./order-history";
 import { MenuAdmin, SettingsAdmin, TablesAdmin, UsersAdmin } from "./admin";
-import { Kitchen } from "./kitchen";
+import { Kitchen, useNewOrderBeep } from "./kitchen";
+import Stock from "./stock";
 
 const POS = [
   ["order", "New Order", OrderPad],
@@ -24,11 +25,11 @@ const POS = [
 const NAV = {
   sales: [...POS, ["bills", "Bill Generated", Bills]],
   cashier: [...POS, ["bills", "Billing & Payment", Bills], ["expenses", "Expenses", Expenses], ["employees", "Employees", Employees], ["reports", "Reports", Reports]],
-  kitchen: [["orders", "Orders", Kitchen]],
+  kitchen: [["orders", "Orders", Kitchen], ["stock", "Food Stock", Stock]],
   admin: [
     ["analytics", "Analytics", Dashboard], ...POS, ["bills", "Invoice & Payment", Bills], ["reports", "Reports", Reports],
     ["expenses", "Expenses", Expenses], ["employees", "Employees", Employees], ["history", "All Orders", OrderHistory],
-    ["tables", "Tables", TablesAdmin], ["menu", "Menu Management", MenuAdmin], ["users", "Staff PINs", UsersAdmin], ["settings", "Settings", SettingsAdmin],
+    ["tables", "Tables", TablesAdmin], ["menu", "Menu Management", MenuAdmin], ["stock", "Food Stock", Stock], ["users", "Staff PINs", UsersAdmin], ["settings", "Settings", SettingsAdmin],
   ],
 };
 
@@ -46,8 +47,10 @@ function Inner({ area, user, settings }) {
   const [fresh, setFresh] = useState(0);
   const go = useCallback((t) => { window.history.pushState(null, "", `/${area}/${t}`); window.scrollTo(0, 0); }, [area]);
   const live = useLoad(() => api(`/orders?scope=${area === "kitchen" ? "kitchen" : "active"}`), [area], 4000);
+  useNewOrderBeep(live, area === "kitchen");
   const counts = {};
-  if (live.data) {
+  if (live.data && area === "kitchen") counts.orders = live.data.filter((o) => o.status === "Preparing").length;
+  else if (live.data) {
     counts.active = live.data.filter((o) => ["Draft", "Order Received", "Ready"].includes(o.status) && (user.role !== "sales" || o.mode === "dining")).length;
   }
   const n = (st) => (live.data || []).filter((o) => o.status === st).length;
@@ -75,7 +78,7 @@ function Inner({ area, user, settings }) {
           {area === "admin" && <><a href="/kitchen">Kitchen</a><a href="/monitor">Display Board</a></>}
         </nav>}
       </div>
-      <main className="main" style={area === "kitchen" ? { padding: 0, display: "flex", flexDirection: "column" } : undefined}>
+      <main className="main" style={area === "kitchen" && id === "orders" ? { padding: 0, display: "flex", flexDirection: "column" } : undefined}>
         <View key={`${id}-${fresh}`} tab={id} {...{ area, user, settings, live, go, ...padState, openBill, setOpenBill }} />
       </main>
     </div>

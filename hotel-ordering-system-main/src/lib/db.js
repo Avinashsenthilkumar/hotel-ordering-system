@@ -153,6 +153,9 @@ async function migrate() {
     paid_on DATE NOT NULL, note VARCHAR(255) NOT NULL DEFAULT '', created_by INT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_ep_month (month), INDEX idx_ep_date (paid_on))`);
   await q(`CREATE TABLE IF NOT EXISTS settings (k VARCHAR(40) PRIMARY KEY, v TEXT NOT NULL)`);
+  // Plates left per dish. NULL = no limit, so nothing changes until the kitchen sets a number.
+  if (!(await hasColumn("menu", "stock"))) await q("ALTER TABLE menu ADD COLUMN stock INT NULL");
+  if (!(await hasColumn("order_items", "stocked"))) await q("ALTER TABLE order_items ADD COLUMN stocked TINYINT(1) NOT NULL DEFAULT 0");
   await q(`CREATE TABLE IF NOT EXISTS counters (name VARCHAR(30) PRIMARY KEY, value INT NOT NULL)`);
 
   const defaults = {

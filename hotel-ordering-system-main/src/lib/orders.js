@@ -25,8 +25,10 @@ export async function getOrder(id, conn) {
   return o ? (await withItems([o], conn))[0] : fail("Order not found", 404);
 }
 
+const shortOf = (m) => (m.stock > 0 ? `Only ${m.stock} left of ${m.name}. Reduce the quantity.` : `${m.name} is sold out.`);
+
 /** Prices always come from the menu table, never from the browser. */
-async function priceItems(raw, conn, maxQty) {
+async function priceItems(raw, conn, maxQty, checkStock = true) {
   if (!Array.isArray(raw) || !raw.length) fail("Add at least one item");
   const qty = new Map();
   for (const r of raw) {
@@ -37,6 +39,7 @@ async function priceItems(raw, conn, maxQty) {
   return [...qty].map(([id, n]) => {
     const m = menu.find((x) => x.id === id);
     if (!m || !m.available) fail(`${m?.name || "An item"} is not available now. Remove it and try again.`);
+    if (checkStock && m.stock != null && m.stock < n) fail(shortOf(m));
     return { item_id: id, name: m.name, price: m.price, qty: n, img: m.img };
   });
 }
@@ -49,6 +52,24 @@ async function saveItems(id, items, conn) {
   await q("INSERT INTO order_items(order_id,item_id,name,price,qty,img) VALUES ?", [
     items.map((i) => [id, i.item_id, i.name, i.price, i.qty, i.img]),
   ], conn);
+}
+
+/** Take the plates out of the kitchen's stock when an order is confirmed. */
+async function takeStock(orderId, conn) {
+  for (const i of await q("SELECT id, item_id, qty FROM order_items WHERE order_id=? ORDER BY item_id", [orderId], conn)) {
+    const m = await one("SELECT name, stock FROM menu WHERE id=? FOR UPDATE", [i.item_id], conn);
+    if (!m || m.stock == null) continue;
+    if (m.stock < i.qty) fail(shortOf(m), 409);
+    await q("UPDATE menu SET stock=stock-? WHERE id=?", [i.qty, i.item_id], conn);
+    await q("UPDATE order_items SET stocked=1 WHERE id=?", [i.id], conn);
+  }
+}
+/** Put back what a cancelled, not yet served order had taken. */
+async function returnStock(orderId, conn) {
+  for (const i of await q("SELECT id, item_id, qty FROM order_items WHERE order_id=? AND stocked=1 ORDER BY item_id", [orderId], conn)) {
+    await q("UPDATE menu SET stock=stock+? WHERE id=? AND stock IS NOT NULL", [i.qty, i.item_id], conn);
+    await q("UPDATE order_items SET stocked=0 WHERE id=?", [i.id], conn);
+  }
 }
 
 /** A table is occupied while it has any order that is not cancelled and not fully paid. */
@@ -101,7 +122,7 @@ export async function createOrder(body, user) {
         "SELECT COUNT(*) AS c FROM orders WHERE phone=? AND status='Order Received' AND legacy=0", [ph], conn);
       if (c >= 5) fail("Your earlier orders are waiting for confirmation. Please ask our staff.", 429);
     }
-    const items = await priceItems(body.items, conn, guest ? 50 : mode === "bulk" ? 5000 : 500);
+    const items = await priceItems(body.items, conn, guest ? 50 : mode === "bulk" ? 5000 : 500, mode !== "bulk");
     const t = totals(items.reduce((s, i) => s + i.price * i.qty, 0), gst_percent);
     const status = guest ? "Order Received" : body.confirm ? "Preparing" : "Draft";
 
@@ -115,6 +136,7 @@ export async function createOrder(body, user) {
         status === "Preparing" ? new Date() : null], conn,
     );
     await saveItems(oid, items, conn);
+    if (status === "Preparing") await takeStock(oid, conn);
     if (mode === "bulk" && Number(body.advance) > 0) {
       const a = int(body.advance, "Advance");
       if (a > t.total) fail("Advance cannot be more than the order total");
@@ -135,7 +157,7 @@ export async function editOrder(id, body, user) {
     if (!["Draft", "Order Received"].includes(o.status))
       fail("Kitchen already has this order. Add a new order for the extra items.", 409);
     if (user.role === "sales" && o.mode !== "dining") fail("This login cannot change that order", 403);
-    const items = await priceItems(body.items, conn, o.mode === "bulk" ? 5000 : 500);
+    const items = await priceItems(body.items, conn, o.mode === "bulk" ? 5000 : 500, o.mode !== "bulk");
     const t = totals(items.reduce((s, i) => s + i.price * i.qty, 0), gst_percent);
     const adv = Number((await one("SELECT COALESCE(SUM(amount),0) AS a FROM payments WHERE order_id=?", [id], conn)).a);
     if (t.total < adv) fail(`Total cannot go below the advance already paid (₹${adv})`);
@@ -173,6 +195,8 @@ export async function orderAction(id, name, user) {
       for (const p of await q("SELECT method, SUM(amount) AS a FROM payments WHERE order_id=? GROUP BY method HAVING a>0", [id], conn))
         await q("INSERT INTO payments(order_id,kind,method,amount,created_by) VALUES(?,'refund',?,?,?)", [id, p.method, -p.a, user.id], conn);
     }
+    if (name === "confirm") await takeStock(id, conn);
+    if (name === "cancel") await returnStock(id, conn);
     await q(`UPDATE orders SET status=?${a.set} WHERE id=?`, [a.to, id], conn);
     await syncTable(o.table_no, conn);
   });
@@ -329,6 +353,8 @@ export async function voidBill(id, body, user) {
       for (const p of b.payments) by[p.method] = (by[p.method] || 0) + p.amount;
       for (const [m, a] of Object.entries(by))
         if (a > 0) await q("INSERT INTO payments(bill_id,kind,method,amount,created_by) VALUES(?,'refund',?,?,?)", [id, m, -a, user.id], conn);
+      // Food already served is gone; food still in the kitchen goes back to stock
+      for (const o of await q("SELECT id FROM orders WHERE bill_id=? AND status IN ('Preparing','Ready') ORDER BY id", [id], conn)) await returnStock(o.id, conn);
       await q("UPDATE orders SET status='Cancelled' WHERE bill_id=?", [id], conn);
     } else {
       await q("UPDATE payments SET bill_id=NULL WHERE bill_id=?", [id], conn);

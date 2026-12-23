@@ -34,6 +34,10 @@ Change the PINs in Admin > Staff PINs. Add each person there with their own PIN:
 
 Guest QR orders (`/order?table=T01`, `/parcel`) wait in Active Orders until sales or the cashier confirms them.
 
+## Food stock
+
+Kitchen > Food Stock (also in Admin): set how many plates of a dish are left. Confirming an order takes its plates out, cancelling it before it is served puts them back. At 0 the dish shows "Sold out" to staff and disappears from the guest menu. A dish without a number has no limit. Bulk orders are checked only when they are sent to the kitchen.
+
 ## Printing
 
 Slips are laid out for an 80 mm thermal printer. To print without the browser's print window, set that printer as the default and start Chrome with `--kiosk-printing`.
